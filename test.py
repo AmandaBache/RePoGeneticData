@@ -55,4 +55,7 @@ with pm.Model() as genomics:
         return np.isin(genotype.eval(), [AA, AG]).astype(int)
     
     rs39_genotype = [pm.Deterministic('rs39_genotype'+str(i), pm.Categorical('rs39_allelepair'+str(i), p = rs39_alleleprobs(ethnicity[i]))) for i in range(N)]
-    rs39_phenotype = [pm.Deterministic('rs39_phenotype'+str(i), rs39_alleleprobs(rs39_genotype[i])) for i in range(N)]
+    rs39_phenotype = [pm.Deterministic('rs39_phenotype'+str(i), rs39_alleleprobs(rs39_genotype[i])) for i in range(N)] #should output 0 or 1, based on it they have the AA/AG or GG allele pair.
+
+    print("Phenotype (Raw Tensor):", rs39_phenotype)  # PyMC Tensor
+    print("Phenotype (Evaluated):", rs39_phenotype[0].eval()) #outputs the probability array when it is meant to output 0 or 1. 
