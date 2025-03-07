@@ -1,16 +1,58 @@
 import numpy as np
-import pymc3 as pm
+import pymc as pm
+import aesara.tensor as at
 
-def rs39_dist(ethnicity):
-    return snp_data[ethnicity]
+import warnings
+warnings.filterwarnings('ignore')
 
-def rs39_anon(allelePair):
-    return np.array((allelePair == AA or allelePair == AG), dtype=np.int64) # 0: increased risk,  1: moderate risk
+#data for allele pairs of different ethnicities 
+snp_data = np.array([[0.476297, 0.095492, 0.428211],
+                        [0.512438, 0.084577, 0.402985],
+                        [0.513035, 0.078794, 0.408171],
+                        [0.154781, 0.383306, 0.461912],
+                        [0.120743, 0.417957, 0.4613],
+                        [0.449735, 0.098765, 0.451499],
+                        [0.39761, 0.143651, 0.458739],
+                        [0.366246, 0.162266, 0.471489]])
 
-N = 1
-ethnicity = [pm.Categorical('ethnicity_'+str(i),p=[0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11]) for i in range(0,N)]
+#ethnicities 
+EUROPEAN = 0
+AFRICAN_OTHER = 1
+AFRICAN_AMERICAN = 2
+ASIAN_EAST = 3
+ASIAN_OTHER = 4
+LATIN_AMERICAN_AFRICAN = 5
+LATIN_AMERICAN_EURO = 6
+ASIAN_SOUTH = 7
 
-rs39_genotype = [pm.Determistic('rs39_genotype_'+str(i), pm.Categorical('rs39_diplotype_'+str(i), p=rs39_dist(ethnicity[i]))) for i in range(0, N)] #Unsure about the exclusion of shape
-rs39_phenotype = [pm.Determinsitc('rs39_phenotype_'+str(i), rs39_anon(rs39_genotype[i])) for i in range (0,N)]
+ETHNICITIES = [ EUROPEAN, AFRICAN_OTHER, AFRICAN_AMERICAN,
+                ASIAN_EAST, ASIAN_OTHER, LATIN_AMERICAN_AFRICAN,
+                LATIN_AMERICAN_EURO, ASIAN_SOUTH]
+ETHNICITIES_NAMES = ["european", "african other", "african american",
+                     "east asian", "other asian", "latin american afro-caribbean"
+                     "latin american european", "south asian"]
 
+#allele pairs
+AA=0 #1.9 risk 
+AG=1 #slightly increased risk 
+GG=2 #normal risk 
+
+## allele pair names
+allele_pairs = ["AA", "AG", "GG"]
+
+with pm.Model() as genomics:
+    snp_data_tensor = at.as_tensor_variable(snp_data)
+
+    N = 1
+    ethnicity = ethnicity = [pm.Categorical('ethnicity_'+str(i),p=[0.125]*8) for i in range(N)]
     
+    #find probability of alleles based on ethnicity
+    def rs39_alleleprobs(ethnicity):
+        return snp_data_tensor[ethnicity]
+
+    #genotype to phenotype
+    def rs39_pheno(genotype):
+        return np.isin(genotype.eval(), [AA, AG]).astype(int)
+    
+    rs39_genotype = [pm.Deterministic('rs39_genotype'+str(i), pm.Categorical('rs39_allelepair'+str(i), p = rs39_alleleprobs(ethnicity[i]))) for i in range(N)]
+    rs39_phenotype = [pm.Deterministic('rs39_phenotype'+str(i), rs39_alleleprobs(rs39_genotype[i])) for i in range(N)]
