@@ -52,10 +52,11 @@ with pm.Model() as genomics:
 
     #genotype to phenotype
     def rs39_pheno(genotype):
-        return np.isin(genotype.eval(), [AA, AG]).astype(int)
+        return at.any(at.eq(genotype, AA) | at.eq(genotype, AG)).astype("int32") 
     
     rs39_genotype = [pm.Deterministic('rs39_genotype'+str(i), pm.Categorical('rs39_allelepair'+str(i), p = rs39_alleleprobs(ethnicity[i]))) for i in range(N)]
-    rs39_phenotype = [pm.Deterministic('rs39_phenotype'+str(i), rs39_alleleprobs(rs39_genotype[i])) for i in range(N)] #should output 0 or 1, based on it they have the AA/AG or GG allele pair.
+    
+    rs39_phenotype = [pm.Deterministic('rs39_phenotype'+str(i), rs39_pheno(rs39_genotype[i])) for i in range(N)] # 1: higher risk of RLS, 0: normal risk of RLS
 
 with genomics:
     # returns a single random draw for the variable

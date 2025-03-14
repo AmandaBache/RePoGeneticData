@@ -32,17 +32,16 @@ AA=0 #1.9 risk
 AG=1 #slightly increased risk 
 GG=2 #normal risk 
 
-## allele pair names
 allele_pairs = ["AA", "AG", "GG"]
 
 # Function to sample genotype given a specific ethnicity index
 def sample_genotype(ethnicity_i):
-    prob = snp_data[ethnicity_i]  # This row gives [p(AA), p(AG), p(GG)] for that ethnicity
+    prob = snp_data[ethnicity_i]
     return np.random.choice([0, 1, 2], p=prob)
 
 # Function to map a genotype to phenotype
 def phenotype_numpy(genotype):
-    # If genotype is AA (0) or AG (1), we assign phenotype 1 (taster); otherwise (GG) 0 (non-taster)
+    # If genotype is AA (0) or AG (1), we assign phenotype 1 (high risk); otherwise (GG) 0 (moderate risk)
     return 1 if genotype in (0, 1) else 0
 
 # Sample an ethnicity (0 to 7, uniformly)
@@ -52,4 +51,4 @@ g = sample_genotype(ethnicity_i)
 # Compute the phenotype based on the genotype
 ph = phenotype_numpy(g)
 
-print("Sampled ethnicity:", ethnicity_i, "genotype:", g, "=> phenotype:", ph)
+print("Sampled ethnicity:", ETHNICITIES_NAMES[ethnicity_i] , "genotype:", g, "=> phenotype:", ph)
