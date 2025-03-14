@@ -44,7 +44,7 @@ with pm.Model() as genomics:
     snp_data_tensor = at.as_tensor_variable(snp_data)
 
     N = 1
-    ethnicity = ethnicity = [pm.Categorical('ethnicity_'+str(i),p=[0.125]*8) for i in range(N)]
+    ethnicity = [pm.Categorical('ethnicity_'+str(i),p=[0.125]*8) for i in range(N)]
     
     #find probability of alleles based on ethnicity
     def rs39_alleleprobs(ethnicity):
@@ -57,5 +57,7 @@ with pm.Model() as genomics:
     rs39_genotype = [pm.Deterministic('rs39_genotype'+str(i), pm.Categorical('rs39_allelepair'+str(i), p = rs39_alleleprobs(ethnicity[i]))) for i in range(N)]
     rs39_phenotype = [pm.Deterministic('rs39_phenotype'+str(i), rs39_alleleprobs(rs39_genotype[i])) for i in range(N)] #should output 0 or 1, based on it they have the AA/AG or GG allele pair.
 
-    print("Phenotype (Raw Tensor):", rs39_phenotype)  # PyMC Tensor
-    print("Phenotype (Evaluated):", rs39_phenotype[0].eval()) #outputs the probability array when it is meant to output 0 or 1. 
+with genomics:
+    # returns a single random draw for the variable
+    drawn_value = pm.draw(rs39_phenotype[0])
+print("Phenotype sample is:", drawn_value)
