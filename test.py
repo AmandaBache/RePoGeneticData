@@ -1,6 +1,9 @@
 import numpy as np
 import pymc as pm
 import aesara.tensor as at
+import arviz as az
+import seaborn as sns
+import matplotlib.pyplot as plt
 
 import warnings
 warnings.filterwarnings('ignore')
@@ -29,7 +32,7 @@ ETHNICITIES = [ EUROPEAN, AFRICAN_OTHER, AFRICAN_AMERICAN,
                 ASIAN_EAST, ASIAN_OTHER, LATIN_AMERICAN_AFRICAN,
                 LATIN_AMERICAN_EURO, ASIAN_SOUTH]
 ETHNICITIES_NAMES = ["european", "african other", "african american",
-                     "east asian", "other asian", "latin american afro-caribbean"
+                     "east asian", "other asian", "latin american afro-caribbean",
                      "latin american european", "south asian"]
 
 #allele pairs
@@ -40,16 +43,23 @@ GG=2 #normal risk
 ## allele pair names
 allele_pairs = ["AA", "AG", "GG"]
 
+
+
+
+
+
+
 with pm.Model() as genomics:
     snp_data_tensor = at.as_tensor_variable(snp_data)
 
     N = 1
-    ethnicity = [pm.Categorical('ethnicity_'+str(i),p=[0.125]*8) for i in range(N)]
+    ethnicity = [pm.Categorical('ethnicity'+str(i),p=[0.125]*8) for i in range(N)]
     
     #find probability of alleles based on ethnicity
     def rs39_alleleprobs(ethnicity):
         return snp_data_tensor[ethnicity]
 
+    
     #genotype to phenotype
     def rs39_pheno(genotype):
         return at.any(at.eq(genotype, AA) | at.eq(genotype, AG)).astype("int32") 
@@ -58,7 +68,45 @@ with pm.Model() as genomics:
     
     rs39_phenotype = [pm.Deterministic('rs39_phenotype'+str(i), rs39_pheno(rs39_genotype[i])) for i in range(N)] # 1: higher risk of RLS, 0: normal risk of RLS
 
+    obs = pm.DiracDelta("obs", rs39_phenotype, observed = [1]);
+  
 with genomics:
-    # returns a single random draw for the variable
-    drawn_value = pm.draw(rs39_phenotype[0])
-print("Phenotype sample is:", drawn_value)
+    trace = pm.sample(cores=1);
+pm.plot_posterior(trace, var_names = ["ethnicity0"])
+trace = az.from_netcdf('trace.netcdf')
+
+# Non-zero values for RLS in rs39
+rs39_nonzero = [AA, AG]
+# Create figure
+fig, ax = plt.subplots(1, 1, figsize=(5, 5), constrained_layout=True)
+
+# Compute heatmap data for ethnicity vs genotype probabilities
+heatmap_data = [
+    [
+        np.mean(
+            (trace.posterior['ethnicity_0'][:, :].values == j) & 
+            (trace.posterior['rs39_genotype0'][:, :].values == i)
+        ) 
+        for i in rs39_nonzero
+    ] 
+    for j in range(8)
+]
+
+# Generate heatmap
+sns.heatmap(heatmap_data, annot=True, fmt=".2f", cmap="gray_r", ax=ax)
+
+# Set title and axis labels
+ax.set_title('$p(E,H^{rs39}_0,H^{rs39}_1)$')
+
+# Define Y-axis labels (Ethnicities)
+ax.set_yticklabels([
+    'European', 'African Other', 'African American', 'East Asian', 
+    'Other Asian', 'Latin American Afro-Caribbean', 
+    'Latin American European', 'South Asian'
+], rotation=20)
+
+# Define X-axis labels (Genotypes)
+ax.set_xticklabels(["AA", "AG"], rotation=20)
+
+# Show the plot
+plt.show()
