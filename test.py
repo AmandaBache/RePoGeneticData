@@ -43,12 +43,6 @@ GG=2 #normal risk
 ## allele pair names
 allele_pairs = ["AA", "AG", "GG"]
 
-
-
-
-
-
-
 with pm.Model() as genomics:
     snp_data_tensor = at.as_tensor_variable(snp_data)
 
@@ -58,7 +52,6 @@ with pm.Model() as genomics:
     #find probability of alleles based on ethnicity
     def rs39_alleleprobs(ethnicity):
         return snp_data_tensor[ethnicity]
-
     
     #genotype to phenotype
     def rs39_pheno(genotype):
@@ -68,10 +61,11 @@ with pm.Model() as genomics:
     
     rs39_phenotype = [pm.Deterministic('rs39_phenotype'+str(i), rs39_pheno(rs39_genotype[i])) for i in range(N)] # 1: higher risk of RLS, 0: normal risk of RLS
 
-    obs = pm.DiracDelta("obs", rs39_phenotype, observed = [1]);
+    obs = pm.DiracDelta("obs", rs39_phenotype, observed = [1])
   
 with genomics:
-    trace = pm.sample(cores=1);
+    trace = pm.sample(cores=1)
+    
 pm.plot_posterior(trace, var_names = ["ethnicity0"])
 trace = az.from_netcdf('trace.netcdf')
 
