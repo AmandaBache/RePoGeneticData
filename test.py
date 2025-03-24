@@ -4,6 +4,8 @@ import aesara.tensor as at
 import arviz as az
 import seaborn as sns
 import matplotlib.pyplot as plt
+import pandas as pa
+
 
 import warnings
 warnings.filterwarnings('ignore')
