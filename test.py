@@ -11,6 +11,7 @@ import warnings
 warnings.filterwarnings('ignore')
 
 #data for allele pairs of different ethnicities 
+#manual data 
 snp_data = np.array([[0.476297, 0.095492, 0.428211],
                         [0.512438, 0.084577, 0.402985],
                         [0.513035, 0.078794, 0.408171],
@@ -19,6 +20,18 @@ snp_data = np.array([[0.476297, 0.095492, 0.428211],
                         [0.449735, 0.098765, 0.451499],
                         [0.39761, 0.143651, 0.458739],
                         [0.366246, 0.162266, 0.471489]])
+
+
+#to automate data, keeps relevant rows 
+dataFile = pa.read_csv("dataTest.csv", usecols= [0,5,6,7])
+# remove rows with composite ethnicities 
+dataFile = dataFile[~dataFile.iloc[:,0].isin(["Asian", "Other", "African"])]
+#only keep composite + latin american 
+dataFile_composite = dataFile[dataFile.iloc[:,0].isin(["Asian", "European", "African", "Latin American 1", "Latin American 1"])]
+
+snp_data_csv = dataFile.iloc[:,1:].to_numpy()
+snp_data_composite = dataFile_composite.iloc[:,1:].to_numpy()
+
 
 #ethnicities 
 EUROPEAN = 0
@@ -52,7 +65,7 @@ allele_pairs = ["AA", "AG", "GG"]
 
 
 with pm.Model() as genomics:
-    snp_data_tensor = at.as_tensor_variable(snp_data)
+    snp_data_tensor = at.as_tensor_variable(snp_data_csv)
 
     N = 1
     ethnicity = [pm.Categorical('ethnicity'+str(i),p=[0.125]*8) for i in range(N)]
