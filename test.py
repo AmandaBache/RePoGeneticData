@@ -86,11 +86,7 @@ if(ethnicities_amount == 5):
     ETHNICITIES = [EUROPEAN, AFRICAN, ASIAN, OTHER, LATIN_AMERICAN]
     ETHNICITIES_NAMES = ["european", "african", "asian", "other", "latin american"]
 
-
 snp_data_csv = dataFile.to_numpy()
-
-
-
 
 #allele pairs
 AA=0 #1.9 risk 
@@ -99,12 +95,6 @@ GG=2 #normal risk
 
 ## allele pair names
 allele_pairs = ["AA", "AG", "GG"]
-
-
-
-
-
-
 
 with pm.Model() as genomics:
     snp_data_tensor = at.as_tensor_variable(snp_data_csv)
@@ -130,15 +120,19 @@ with pm.Model() as genomics:
     pheno = [pm.Deterministic('phenotype'+str(i), phenotype(geno[i])) for i in range(N)] # 1: higher risk of RLS, 0: normal risk of RLS
 
     obs = pm.DiracDelta("obs", pheno, observed = [1]);
-  
-with genomics:
-    trace = pm.sample(cores=1);
 
+## sample a new trace
+with genomics:
+    trace = pm.sample(cores=1)
+
+## save trace in memory
+# trace.to_netcdf('trace.netcdf')
+
+## load trace from memory
 # trace = az.from_netcdf('trace.netcdf')
+
 print(trace.posterior.keys())
 pm.plot_posterior(trace, var_names = ["ethnicity0"])
- 
-
 
 # # # Create figure
 fig, ax = plt.subplots(1, 1, figsize=(5, 5), constrained_layout=True)
