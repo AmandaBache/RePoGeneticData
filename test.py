@@ -145,6 +145,7 @@ with genomics:
 
 #to reuse trace 
 # trace = az.from_netcdf('trace.netcdf')
+
 print(trace.posterior.keys())
 pm.plot_posterior(trace, var_names = ["ethnicity0"])
  
