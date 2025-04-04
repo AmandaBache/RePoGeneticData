@@ -12,7 +12,9 @@ warnings.filterwarnings('ignore')
 
 
 #variables to change on different snp 
+#can be 8 or 5 
 ethnicities_amount = 5
+#indicates how many "people" are being sampled 
 N = 1
 
 #for lactose intolarance rs4988235: G = C and A = T in snpedia 
@@ -24,7 +26,7 @@ GG=2 #lactose intolarance likely
 
 ## allele pair names
 allele_pairs = ["AA", "AG", "GG"]
-pheno_pairs = [AA, AG]
+pheno_pairs = [GG]
 
 csvFile = "rs4988235.csv"
 graphTitle = "rs4988235"
@@ -36,6 +38,7 @@ graphLabels = ["Intolerant", "Tolerant "]
 
 
 #to automate data, keeps relevant rows 
+#VERY IMPORTANT: only works on default ALFA Allele Frequency table from National Library of Medicine 
 if (ethnicities_amount == 8):
     dataFrame = pa.read_csv(csvFile, usecols= [0,5,6,7])
     # remove rows with composite ethnicities 
@@ -109,7 +112,7 @@ snp_data_csv = dataFrame.to_numpy()
 with pm.Model() as genomics:
     snp_data_tensor = at.as_tensor_variable(snp_data_csv)
 
-    #indicates how many "people" are being sampled 
+  
     if(ethnicities_amount == 8):
         p= [0.125]*8
     else : p=[0.2]*5
@@ -146,7 +149,7 @@ with genomics:
 #to reuse trace 
 # trace = az.from_netcdf('trace.netcdf')
 
-print(trace.posterior.keys())
+#print(trace.posterior.keys())
 pm.plot_posterior(trace, var_names = ["ethnicity0"])
  
 
