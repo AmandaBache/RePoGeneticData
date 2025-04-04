@@ -12,8 +12,8 @@ warnings.filterwarnings('ignore')
 
 
 #variables to change on different snp 
-#can be 8 or 5 
-ethnicities_amount = 5
+#can be 8 or 5
+ethnicities_amount = 8
 #indicates how many "people" are being sampled 
 N = 1
 
@@ -31,7 +31,7 @@ pheno_pairs = [GG]
 csvFile = "rs4988235.csv"
 graphTitle = "rs4988235"
 geneShort = "rs49"
-graphLabels = ["Intolerant", "Tolerant "]
+graphLabels = ["Phenotype present", "Phenotype not present"]
 
 
 
@@ -131,7 +131,7 @@ with pm.Model() as genomics:
     
     geno = [pm.Deterministic('genotype'+str(i), pm.Categorical('allelepair'+str(i), p = alleleprobs(ethnicity[i]))) for i in range(N)]
     
-    pheno = [pm.Deterministic('phenotype'+str(i), phenotype(geno[i])) for i in range(N)] # 1: tolarant. 0: intolatant 
+    pheno = [pm.Deterministic('phenotype'+str(i), phenotype(geno[i])) for i in range(N)] 
     
     #if N = one then use "pheno[0]" otherwise use "at.stack(pheno)"
     obs = pm.DiracDelta("obs", pheno[0], observed = 1)
@@ -167,12 +167,12 @@ genotype_values = trace.posterior['genotype0'].values.flatten()
 
 for eth in range(ethnicities_amount):
     # Intolerant: GG
-    good = (ethnicity_values == eth) & ((genotype_values == GG))
-    heatmap_data[eth, 0] = np.mean(good)
+    phenotypePresent = (ethnicity_values == eth) & (np.isin(genotype_values, pheno_pairs))
+    heatmap_data[eth, 0] = np.mean(phenotypePresent)
 
     # Intolerant: AA or AG
-    bad = (ethnicity_values == eth) & ((genotype_values == AA) | (genotype_values ==AG))
-    heatmap_data[eth, 1] = np.mean(bad)
+    noPhenotype = (ethnicity_values == eth) & (~np.isin(genotype_values, pheno_pairs))
+    heatmap_data[eth, 1] = np.mean(noPhenotype)
 
 
 
