@@ -103,41 +103,42 @@ snp_data_csv = dataFrame.to_numpy()
 #for debugging 
 # print(snp_data_csv)
 
-
-
-
-
-
 #model 
 with pm.Model() as genomics:
     snp_data_tensor = at.as_tensor_variable(snp_data_csv)
 
   
-    if(ethnicities_amount == 8):
-        p= [0.125]*8
-    else : p=[0.2]*5
+    if (ethnicities_amount == 8):
+        p=[0.125]*8
+    else: 
+        p=[0.2]*5
     
     ethnicity = [pm.Categorical('ethnicity'+str(i),p=p) for i in range(N)]
     
     #find probability of alleles based on ethnicity
     def alleleprobs(ethnicity):
         return snp_data_tensor[ethnicity]
-
     
     #genotype to phenotype
     def phenotype(genotype):
         return at.any(at.stack([at.eq(genotype, val) for val in pheno_pairs])).astype("int32")
-
     
     geno = [pm.Deterministic('genotype'+str(i), pm.Categorical('allelepair'+str(i), p = alleleprobs(ethnicity[i]))) for i in range(N)]
+    
+    # Define lactose intolerance status based on genotype:
+    # If genotype is GG (2), 75% chance of intolerance. Else, 25%.
+
+    lactose_intolerant = []
+    for i in range(N):
+        is_GG = at.eq(geno[i], GG)  # check if genotype == GG
+        p = pm.math.switch(is_GG, 0.75, 0.25)
+        li = pm.Bernoulli(f'lactose_intolerant_{i}', p=p)
+        lactose_intolerant.append(li)
     
     pheno = [pm.Deterministic('phenotype'+str(i), phenotype(geno[i])) for i in range(N)] 
     
     #if N = one then use "pheno[0]" otherwise use "at.stack(pheno)"
-    obs = pm.DiracDelta("obs", pheno[0], observed = 1)
-
-
-
+    # obs = pm.DiracDelta("obs", pheno[0], observed = 1)
 
 #to create trace 
 with genomics:
@@ -152,9 +153,6 @@ with genomics:
 #print(trace.posterior.keys())
 pm.plot_posterior(trace, var_names = ["ethnicity0"])
  
-
-
-
 # # # Create figure
 fig, ax = plt.subplots(1, 1, figsize=(5, 5), constrained_layout=True)
 
@@ -163,17 +161,14 @@ heatmap_data = np.zeros((ethnicities_amount, 2))
 
 ethnicity_values = trace.posterior['ethnicity0'].values.flatten()
 genotype_values = trace.posterior['genotype0'].values.flatten()
-
+lactose_values = trace.posterior["lactose_intolerant_0"].values.flatten()
 
 for eth in range(ethnicities_amount):
-    # Intolerant: GG
-    phenotypePresent = (ethnicity_values == eth) & (np.isin(genotype_values, pheno_pairs))
-    heatmap_data[eth, 0] = np.mean(phenotypePresent)
+    # Intolerant (1) vs Tolerant (0) from the posterior lactose values
+    eth_mask = (ethnicity_values == eth)
 
-    # Intolerant: AA or AG
-    noPhenotype = (ethnicity_values == eth) & (~np.isin(genotype_values, pheno_pairs))
-    heatmap_data[eth, 1] = np.mean(noPhenotype)
-
+    heatmap_data[eth, 0] = np.mean(lactose_values[eth_mask])  # Intolerant (1)
+    heatmap_data[eth, 1] = 1 - heatmap_data[eth, 0]           # Tolerant (0)
 
 
 # Generate heatmap

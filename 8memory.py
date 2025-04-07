@@ -92,7 +92,7 @@ for eth in range(8):
 sns.heatmap(heatmap_data, annot=True, fmt=".2f", cmap="gray_r", ax=ax)
 
 # Set title and axis labels
-ax.set_title('rs17822931')
+ax.set_title('Rs17070145')
 
 # Define Y-axis labels (Ethnicities)
 ax.set_yticklabels(["European", "African", "African American",
