@@ -53,9 +53,9 @@ if (ethnicities_amount == 8):
     ETHNICITIES = [EUROPEAN, AFRICAN_OTHER, AFRICAN_AMERICAN,
                 ASIAN_EAST, ASIAN_OTHER, LATIN_AMERICAN_AFRICAN,
                 LATIN_AMERICAN_EURO, ASIAN_SOUTH]
-    ETHNICITIES_NAMES = ["european", "african other", "african american",
-                     "east asian", "other asian", "latin american\nafro-caribbean",
-                     "latin american\neuropean", "south asian"]
+    ETHNICITIES_NAMES = ["European", "African Other", "African American",
+                     "East Asian", "Other Asian", "Latin American\nAfro-Caribbean",
+                     "Latin American\nEuropean", "South Asian"]
 
 if (ethnicities_amount == 5):
     dataFrame = pa.read_csv(csvFile, usecols= [0,2,5,6,7])
@@ -114,9 +114,12 @@ with pm.Model() as genomics:
     """def phenotype(genotype):
         return at.any(at.stack([at.eq(genotype, val) for val in pheno_pairs])).astype("int32")"""
     
-    # genotype to phenotype function for 75% chance of having LI if GG
+    # genotype to phenotype function for 75% chance of having LI if GG and 25% if AG (75% chance of being tolerant)
     def phenotype75(genotype):
-        return at.switch(at.eq(genotype, 2), 0.75, 0.0)
+        return at.switch(
+            at.eq(genotype, 2), 0.75,
+            at.switch(at.eq(genotype, 1), 0.25, 0.0)
+        )
         
     geno = [pm.Deterministic('genotype'+str(i), pm.Categorical('allelepair'+str(i), p = alleleprobs(ethnicity[i]))) for i in range(N)]
 
@@ -142,62 +145,57 @@ with genomics:
 #print(trace.posterior.keys())
 
 # posterior samples - WITH knowledge
-posterior = trace.posterior["ethnicity0"].values.flatten()
+#posterior = trace.posterior["ethnicity0"].values.flatten()
 
-# prior sample, WITHOUT knowledge (1/8th risk per ethnicity)
-prior = np.ones(ethnicities_amount) / ethnicities_amount
+#Setup 
+ethnicities_amount = len(ETHNICITIES_NAMES)
+genotypes = [0, 1, 2]  # AA, AG, GG
+phenotypes = [0, 1]  # 0 = tolerant, 1 = intolerant
 
-"""fig, ax = plt.subplots(figsize=(8, 4))  # (width=8, height=4 inches)
+# Heatmap of priors
+p_ethnicity = 0.125
 
-# Plotting a histogram of posterior samples (i.e., what the model *learned*)
-posterior_counts, bins, _ = ax.hist(
-    posterior,                                        # data to plot
-    bins=np.arange(ethnicities_amount + 1) - 0.5,     # one bin per integer ID
-    alpha=0.6,                                        # see-through bars
-    label="Posterior",                                # legend label
-    density=True                                      # normalize to probabilities (0–1)
-)
+heatmap_prior = np.zeros((ethnicities_amount, 2))
 
-# Plotting the prior as a dotted line (for comparison)
-ax.plot(
-    np.arange(ethnicities_amount),  # x-coordinates: 0 to 7 (or whatever length)
-    prior,                          # y-coordinates: all equal (e.g., 1/8 = 0.125)
-    color='black',                  # line color
-    marker='o',                     # circle marker at each point
-    linestyle='--',                 # dashed line
-    linewidth=1.5,                  # thickness of line
-    label="Prior"                   # legend label
-)
+P_phenotype_given_allele = {
+    0: [1.0, 0.0],   # AA → [P(p=0), P(p=1)]
+    1: [0.75, 0.25],   # AG → [P(p=0), P(p=1)]
+    2: [0.25, 0.75], # GG → [P(p=0), P(p=1)]
+}
 
-# Making the x-axis show names instead of numbers
-ax.set_xticks(np.arange(ethnicities_amount))
-ax.set_xticklabels(ETHNICITIES_NAMES, rotation=20)
+# For each ethnicity
+for e in range(ethnicities_amount):
+    # For each genotype
+    for g in genotypes:
+        p_geno_given_eth = snp_data_csv[e, g]
+        for p in phenotypes:
+            heatmap_prior[e, p] += p_ethnicity * p_geno_given_eth * P_phenotype_given_allele[g][p]
 
-# Adding labels and title
-ax.set_ylabel("Probability")
-ax.set_title("Prior vs Posterior for Ethnicity")
-ax.legend()                          # show the "Prior"/"Posterior" labels """
- 
-# Values from posterior
+fig, ax = plt.subplots(figsize=(4, 6))
+sns.heatmap(heatmap_prior, annot=True, fmt=".2f", cmap="Greens", ax=ax)
+
+ax.set_title("P(Ethnicity, Phenotype)")
+ax.set_xticklabels(["Phenotype Not Present", "Phenotype Present"], rotation=20)
+ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
+
+plt.tight_layout()
+
+# Heatmap of posterior 
 ethnicity_values = trace.posterior["ethnicity0"].values.flatten()
 phenotype_values = trace.posterior["phenotype0"].values.flatten()
 
-ethnicities_amount = len(ETHNICITIES_NAMES)
-phenotypes = [0, 1]  # 0 = tolerant, 1 = intolerant
-
-heatmap_data = np.zeros((ethnicities_amount, 2))
+heatmap_post = np.zeros((ethnicities_amount, 2))
 
 for e in range(ethnicities_amount):
     for p in phenotypes:
-        heatmap_data[e, p] = np.mean((ethnicity_values == e) & (phenotype_values == p))
+        heatmap_post[e, p] = np.mean((ethnicity_values == e) & (phenotype_values == p))
 
-# Plot
 fig, ax = plt.subplots(figsize=(4, 6))
-sns.heatmap(heatmap_data, annot=True, fmt=".2f", cmap="Greens", ax=ax)
+sns.heatmap(heatmap_post, annot=True, fmt=".2f", cmap="Greens", ax=ax)
 
-ax.set_title("$p(E, P)$")
-ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
+ax.set_title("P(Ethnicity | Phenotype)")
 ax.set_xticklabels(["Phenotype Not Present", "Phenotype Present"], rotation=20)
+ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 
 # Show the plot
 plt.tight_layout()
