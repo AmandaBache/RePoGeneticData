@@ -11,6 +11,7 @@ warnings.filterwarnings('ignore')
 #variables to change on different snp 
 #can be 8 or 5
 ethnicities_amount = 8
+
 #indicates how many "people" are being sampled 
 N = 1
 
@@ -33,9 +34,12 @@ graphTitle = "rs4988235"
 geneShort = "rs49"
 graphLabels = ["Phenotype Not Present","Phenotype Present"]
 
+
+
 #to automate data, keeps relevant rows 
 #VERY IMPORTANT: only works on default ALFA Allele Frequency table from National Library of Medicine 
 if (ethnicities_amount == 8):
+    p_ethnicity = 0.125
     dataFrame = pa.read_csv(csvFile, usecols= [0,5,6,7])
     # remove rows with composite ethnicities 
     dataFrame = dataFrame[~dataFrame.iloc[:,0].isin(["Asian", "Other", "African"])]
@@ -62,6 +66,7 @@ if (ethnicities_amount == 8):
 
 if (ethnicities_amount == 5):
     dataFrame = pa.read_csv(csvFile, usecols= [0,2,5,6,7])
+    p_ethnicity = 0.2
     #only keep composite + latin american 
     dataFrame = dataFrame[dataFrame.iloc[:,0].isin(["Asian", "European", "African", "Latin American 1", "Latin American 2", "Other"])]
 
@@ -103,9 +108,9 @@ with pm.Model() as genomics:
     snp_data_tensor = at.as_tensor_variable(snp_data_csv)
   
     if (ethnicities_amount == 8):
-        p=[0.125]*8
+        p=[p_ethnicity]*8
     else: 
-        p=[0.2]*5
+        p=[p_ethnicity]*5
     
     ethnicity = [pm.Categorical('ethnicity'+str(i),p=p) for i in range(N)]
     
@@ -155,12 +160,9 @@ with genomics:
 #posterior = trace.posterior["ethnicity0"].values.flatten()
 
 #Setup 
-ethnicities_amount = len(ETHNICITIES_NAMES)
+#ethnicities_amount = len(ETHNICITIES_NAMES)
 allele = [REF, ALT, HETRO]  # AA, AG, GG
 phenotypes = [0, 1]  # 0 = tolerant, 1 = intolerant
-
-# Heatmap of priors
-p_ethnicity = 0.125
 
 heatmap_prior = np.zeros((ethnicities_amount, 2))
 
