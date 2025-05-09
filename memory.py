@@ -14,21 +14,19 @@ ethnicities_amount = 8
 #indicates how many "people" are being sampled 
 N = 1
 
-#for lactose intolarance rs4988235: G = C and A = T in snpedia 
-
 #allele pairs
-AA=0 #can digest milk 
-AG=1 #likely to digest milk 
-GG=2 #lactose intolarance likely 
+CC=0 # bad memory 
+CT=1 # good memory
+TT=2 # great memory
 
 ## allele pair names
-allele_pairs = ["AA", "AG", "GG"]
-pheno_pairs = [GG]
+allele_pairs = ["CC", "CT", "TT"]
+pheno_pairs = [CT, TT]
 
-csvFile = "rs4988235.csv"
-graphTitle = "rs4988235"
-geneShort = "rs49"
-graphLabels = ["Phenotype present", "Phenotype not present"]
+csvFile = "rs17070145.csv"
+graphTitle = "rs17070145"
+geneShort = "rs17"
+graphLabels = ["Phenotype Not Present","Phenotype Present"]
 
 #to automate data, keeps relevant rows 
 #VERY IMPORTANT: only works on default ALFA Allele Frequency table from National Library of Medicine 
@@ -106,28 +104,16 @@ with pm.Model() as genomics:
     
     ethnicity = [pm.Categorical('ethnicity'+str(i),p=p) for i in range(N)]
     
-    #find probability of alleles based on ethnicity
+    # find probability of alleles based on ethnicity
     def alleleprobs(ethnicity):
         return snp_data_tensor[ethnicity]
     
-    # genotype to phenotype function for NO 75% chance of having LI if GG
-    """def phenotype(genotype):
-        return at.any(at.stack([at.eq(genotype, val) for val in pheno_pairs])).astype("int32")"""
-    
-    # genotype to phenotype function for 75% chance of having LI if GG and 25% if AG (75% chance of being tolerant)
-    def phenotype75(genotype):
-        return at.switch(
-            at.eq(genotype, 2), 0.75,
-            at.switch(at.eq(genotype, 1), 0.25, 0.0)
-        )
+    # genotype to phenotype
+    def phenotype(genotype):
+        return at.any(at.stack([at.eq(genotype, val) for val in pheno_pairs])).astype("int32")
         
     geno = [pm.Deterministic('genotype'+str(i), pm.Categorical('allelepair'+str(i), p = alleleprobs(ethnicity[i]))) for i in range(N)]
-
-    # phenotype function for NO 75% chance of having LI if GG
-    # pheno = [pm.Deterministic('phenotype'+str(i), phenotype(geno[i])) for i in range(N)]
-    
-    # phenotype function for 75% chance of having LI if GG
-    pheno = [pm.Bernoulli('phenotype'+str(i), p=phenotype75(geno[i]), dtype='int32') for i in range(N)]
+    pheno = [pm.Deterministic('phenotype'+str(i), phenotype(geno[i])) for i in range(N)]
     
     #if N = one then use "pheno[0]" otherwise use "at.stack(pheno)"
     obs = pm.DiracDelta("obs", pheno[0], observed = 1)
@@ -149,8 +135,8 @@ with genomics:
 
 #Setup 
 ethnicities_amount = len(ETHNICITIES_NAMES)
-genotypes = [0, 1, 2]  # AA, AG, GG
-phenotypes = [0, 1]  # 0 = tolerant, 1 = intolerant
+allele = [0, 1, 2]  # CC, CT, TT
+phenotypes = [0, 1]  # 0 = bad memory, 1 = good memory
 
 # Heatmap of priors
 p_ethnicity = 0.125
@@ -158,24 +144,24 @@ p_ethnicity = 0.125
 heatmap_prior = np.zeros((ethnicities_amount, 2))
 
 P_phenotype_given_allele = {
-    0: [1.0, 0.0],   # AA → [P(p=0), P(p=1)]
-    1: [0.75, 0.25],   # AG → [P(p=0), P(p=1)]
-    2: [0.25, 0.75], # GG → [P(p=0), P(p=1)]
+    0: [1.0, 0.0],   # CC → [P(p=0), P(p=1)]
+    1: [0.0, 0.1],   # CT → [P(p=0), P(p=1)]
+    2: [0.0, 0.1],   # TT → [P(p=0), P(p=1)]
 }
 
 # For each ethnicity
 for e in range(ethnicities_amount):
     # For each genotype
-    for g in genotypes:
-        p_geno_given_eth = snp_data_csv[e, g]
+    for a in allele:
+        p_geno_given_eth = snp_data_csv[e, a]
         for p in phenotypes:
-            heatmap_prior[e, p] += p_ethnicity * p_geno_given_eth * P_phenotype_given_allele[g][p]
+            heatmap_prior[e, p] += p_ethnicity * p_geno_given_eth * P_phenotype_given_allele[a][p]
 
 fig, ax = plt.subplots(figsize=(4, 6))
 sns.heatmap(heatmap_prior, annot=True, fmt=".2f", cmap="Greens", ax=ax)
 
-ax.set_title("P(Ethnicity, Phenotype)")
-ax.set_xticklabels(["Phenotype Not Present", "Phenotype Present"], rotation=20)
+ax.set_title("rs17070145 Prior")
+ax.set_xticklabels(graphLabels, rotation=20)
 ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 
 plt.tight_layout()
@@ -193,8 +179,8 @@ for e in range(ethnicities_amount):
 fig, ax = plt.subplots(figsize=(4, 6))
 sns.heatmap(heatmap_post, annot=True, fmt=".2f", cmap="Greens", ax=ax)
 
-ax.set_title("P(Ethnicity | Phenotype)")
-ax.set_xticklabels(["Phenotype Not Present", "Phenotype Present"], rotation=20)
+ax.set_title("rs17070145 Posterior")
+ax.set_xticklabels(graphLabels, rotation=20)
 ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 
 # Show the plot
