@@ -23,7 +23,10 @@ GG=2 #lactose intolarance likely
 
 ## allele pair names
 allele_pairs = ["AA", "AG", "GG"]
-pheno_pairs = [GG, AG]
+## if no data on propability of phenotype given a genotype 
+pheno_pairs = [GG]
+## if data is found on propability of phenotype given a genotype, should correspond to allele pairs 
+pheno_prop = [0, 0.25, 0.75]
 
 csvFile = "rs4988235.csv"
 graphTitle = "rs4988235"
@@ -111,26 +114,26 @@ with pm.Model() as genomics:
         return snp_data_tensor[ethnicity]
     
     # genotype to phenotype function for NO 75% chance of having LI if GG
-    """def phenotype(genotype):
-        return at.any(at.stack([at.eq(genotype, val) for val in pheno_pairs])).astype("int32")"""
+    def phenotypePropUnknown(genotype):
+        return at.any(at.stack([at.eq(genotype, val) for val in pheno_pairs])).astype("int32")
     
     # genotype to phenotype function for 75% chance of having LI if GG and 25% if AG (75% chance of being tolerant)
-    def phenotype75(genotype):
+    def phenotypePropKnown(genotype):
         return at.switch(
-            at.eq(genotype, 2), 0.75,
-            at.switch(at.eq(genotype, 1), 0.25, 0.0)
+            at.eq(genotype, 0), pheno_prop[0],
+            at.switch(at.eq(genotype, 1), pheno_prop[1], pheno_prop[2])
         )
         
     geno = [pm.Deterministic('genotype'+str(i), pm.Categorical('allelepair'+str(i), p = alleleprobs(ethnicity[i]))) for i in range(N)]
 
     # phenotype function for NO 75% chance of having LI if GG
-    # pheno = [pm.Deterministic('phenotype'+str(i), phenotype(geno[i])) for i in range(N)]
+    pheno = [pm.Deterministic('phenotype'+str(i), phenotypePropUnknown(geno[i])) for i in range(N)]
     
     # phenotype function for 75% chance of having LI if GG
-    pheno = [pm.Bernoulli('phenotype'+str(i), p=phenotype75(geno[i]), dtype='int32') for i in range(N)]
+    #pheno = [pm.Bernoulli('phenotype'+str(i), p=phenotypePropKnown(geno[i]), dtype='int32') for i in range(N)]
     
     #if N = one then use "pheno[0]" otherwise use "at.stack(pheno)"
-    #obs = pm.DiracDelta("obs", pheno[0], observed = 1)
+    obs = pm.DiracDelta("obs", pheno[0], observed = 1)
 
 #to create trace 
 with genomics:
@@ -140,7 +143,7 @@ with genomics:
     })
 
 ## save trace in memory
-trace.to_netcdf('trace.netcdf')
+#trace.to_netcdf('trace.netcdf')
 
 #to reuse trace 
 #trace = az.from_netcdf('trace.netcdf')
@@ -156,7 +159,7 @@ allele = [0, 1, 2]  # AA, AG, GG
 phenotypes = [0, 1]  # 0 = tolerant, 1 = intolerant
 
 # Heatmap of priors
-"""p_ethnicity = 0.125
+p_ethnicity = 0.125
 
 heatmap_prior = np.zeros((ethnicities_amount, 2))
 
@@ -181,7 +184,7 @@ ax.set_title("rs4988235 Prior")
 ax.set_xticklabels(graphLabels, rotation=20)
 ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 
-plt.tight_layout()"""
+plt.tight_layout()
 
 # Heatmap of posterior 
 ethnicity_values = trace.posterior["ethnicity0"].values.flatten()
