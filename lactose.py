@@ -130,20 +130,20 @@ with pm.Model() as genomics:
     pheno = [pm.Bernoulli('phenotype'+str(i), p=phenotype75(geno[i]), dtype='int32') for i in range(N)]
     
     #if N = one then use "pheno[0]" otherwise use "at.stack(pheno)"
-    obs = pm.DiracDelta("obs", pheno[0], observed = 1)
+    #obs = pm.DiracDelta("obs", pheno[0], observed = 1)
 
 #to create trace 
-"""with genomics:
+with genomics:
     trace = pm.sample(cores=1, initvals={
         "ethnicity0": 0,
         "allelepair0": pheno_pairs[0],
-    })"""
+    })
 
 ## save trace in memory
-#trace.to_netcdf('trace.netcdf')
+trace.to_netcdf('trace.netcdf')
 
 #to reuse trace 
-trace = az.from_netcdf('trace.netcdf')
+#trace = az.from_netcdf('trace.netcdf')
 
 #print(trace.posterior.keys())
 
@@ -156,7 +156,7 @@ allele = [0, 1, 2]  # AA, AG, GG
 phenotypes = [0, 1]  # 0 = tolerant, 1 = intolerant
 
 # Heatmap of priors
-p_ethnicity = 0.125
+"""p_ethnicity = 0.125
 
 heatmap_prior = np.zeros((ethnicities_amount, 2))
 
@@ -181,7 +181,7 @@ ax.set_title("rs4988235 Prior")
 ax.set_xticklabels(graphLabels, rotation=20)
 ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 
-plt.tight_layout()
+plt.tight_layout()"""
 
 # Heatmap of posterior 
 ethnicity_values = trace.posterior["ethnicity0"].values.flatten()
@@ -199,6 +199,24 @@ sns.heatmap(heatmap_post, annot=True, fmt=".2f", cmap="Greens", ax=ax)
 ax.set_title("rs4988235 Posterior")
 ax.set_xticklabels(graphLabels, rotation=20)
 ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
+
+# Bayes' Vulnerability
+joint_post = heatmap_post
+
+# Compute marginal over phenotype
+phenotype_marginal = joint_post.sum(axis=0)  # shape: (2,)
+
+# Bayes' vulnerability calculation
+bayes_vuln = 0
+for p in range(2):
+    if phenotype_marginal[p] == 0:
+        continue
+    # P(E|P) = joint / marginal
+    post_e_given_p = joint_post[:, p] / phenotype_marginal[p]
+    max_guess = np.max(post_e_given_p)
+    bayes_vuln += max_guess * phenotype_marginal[p]
+
+print("Bayes' Vulnerability:", round(bayes_vuln, 4))
 
 # Show the plot
 plt.tight_layout()
