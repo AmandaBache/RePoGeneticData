@@ -136,11 +136,11 @@ with pm.Model() as genomics:
     obs = pm.DiracDelta("obs", pheno[0], observed = 1)
 
 #to create trace 
-with genomics:
-    trace = pm.sample(cores=1, initvals={
-        "ethnicity0": 0,
-        "allelepair0": pheno_pairs[0],
-    })
+# with genomics:
+#     trace = pm.sample(cores=1, initvals={
+#         "ethnicity0": 0,
+#         "allelepair0": pheno_pairs[0],
+#     })
 
 ## save trace in memory
 #trace.to_netcdf('trace.netcdf')
@@ -149,9 +149,6 @@ with genomics:
 #trace = az.from_netcdf('trace.netcdf')
 
 #print(trace.posterior.keys())
-
-# posterior samples - WITH knowledge
-#posterior = trace.posterior["ethnicity0"].values.flatten()
 
 #Setup 
 ethnicities_amount = len(ETHNICITIES_NAMES)
