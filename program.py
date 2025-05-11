@@ -24,7 +24,8 @@ HETRO=2 # Heterozygenous genotype
 
 ## allele pair names
 allele_pairs = ["GG", "AA", "GA"]
-## if no data on propability of phenotype given a genotype 
+## if no data on propability of phenotype given a genotype, should still contain one valid value for sampling for verification of the pymc model 
+## for observing no phenotype instead change values to valid genotypes which does not define the phenotype in addition to changeing the observation in the model to = 0
 pheno_pairs = [REF]
 ## if data is found on propability of phenotype given a genotype, should correspond to genotypes in ordering ie REF = 0, ALT = 1 and HETRO = 2
 pheno_prop = [0.75, 0, 0.25]
@@ -132,7 +133,7 @@ with pm.Model() as genomics:
     geno = [pm.Deterministic('genotype'+str(i), pm.Categorical('allelepair'+str(i), p = alleleprobs(ethnicity[i]))) for i in range(N)]
 
     #outcomment or comment in as needed: 
-    # phenotype function for unknown propability of phenotype for a given genotype 
+    #phenotype function for unknown propability of phenotype for a given genotype 
     #pheno = [pm.Deterministic('phenotype'+str(i), phenotypePropUnknown(geno[i])) for i in range(N)]
     
     # phenotype function for known peopability of phenotype for a given genotype 
@@ -209,3 +210,26 @@ ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 # Show the plot
 plt.tight_layout()
 plt.show()
+
+
+
+# # Bayes' Vulnerability, outcomment observation in model to work properly 
+# joint_post = heatmap_post
+# # Compute marginal over phenotype
+# phenotype_marginal = joint_post.sum(axis=0)  # shape: (2,)
+
+# # Bayes' vulnerability calculation
+# bayes_vuln = 0
+# for p in range(2):
+#     if phenotype_marginal[p] == 0:
+#         continue
+#     # P(E|P) = joint / marginal
+#     post_e_given_p = joint_post[:, p] / phenotype_marginal[p]
+#     max_guess = np.max(post_e_given_p)
+#     bayes_vuln += max_guess * phenotype_marginal[p]
+
+# print("Bayes' Vulnerability:", round(bayes_vuln, 4))
+
+# # Show the plot
+# plt.tight_layout()
+# plt.show()
