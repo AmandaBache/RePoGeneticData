@@ -15,7 +15,11 @@ ethnicities_amount = 8
 #indicates how many "people" are being sampled 
 N = 1
 
-#for lactose intolarance rs4988235: G = C and A = T in snpedia 
+## 1 = sample for phenotype, 0 = sample for no phenotype 
+samplePheno = 1;
+
+##indicates whether deterministic or Bernoulli is used for sampling in addition to what genotype --> phenotype function is used
+phenoPropKnown = False;
 
 #genotypes 
 REF=0 #reference homozygenous genotype 
@@ -23,17 +27,19 @@ ALT=1 #Alt homozygenous genotype
 HETRO=2 # Heterozygenous genotype 
 
 ## allele pair names
-allele_pairs = ["GG", "AA", "GA"]
+allele_pairs = ["CC", "TT", "CT"]
 ## if no data on propability of phenotype given a genotype, should still contain one valid value for sampling for verification of the pymc model 
-## for observing no phenotype instead change values to valid genotypes which does not define the phenotype in addition to changeing the observation in the model to = 0
-pheno_pairs = [REF]
+## pheno pairs should contain genotypes used to define the phenotype ehile no_pheno_pairs is used for when sampling for no phenotype 
+pheno_pairs = [ALT, HETRO]
+no_pheno_pairs = [REF]
 ## if data is found on propability of phenotype given a genotype, should correspond to genotypes in ordering ie REF = 0, ALT = 1 and HETRO = 2
+##only in effect if phenoPropKnown = True
 pheno_prop = [0.75, 0, 0.25]
 
-csvFile = "rs4988235.csv"
-graphTitle = "rs4988235"
-geneShort = "rs49"
-graphLabels = ["Phenotype Not Present","Phenotype Present"]
+csvFile = "rs17070145.csv"
+graphTitle = "rs17070145"
+geneShort = "rs17"
+graphLabelsPosterior = ["Phenotype Not Present","Phenotype Present"]
 
 
 
@@ -132,63 +138,56 @@ with pm.Model() as genomics:
         
     geno = [pm.Deterministic('genotype'+str(i), pm.Categorical('allelepair'+str(i), p = alleleprobs(ethnicity[i]))) for i in range(N)]
 
-    #outcomment or comment in as needed: 
-    #phenotype function for unknown propability of phenotype for a given genotype 
-    #pheno = [pm.Deterministic('phenotype'+str(i), phenotypePropUnknown(geno[i])) for i in range(N)]
     
-    # phenotype function for known peopability of phenotype for a given genotype 
-    pheno = [pm.Bernoulli('phenotype'+str(i), p=phenotypePropKnown(geno[i]), dtype='int32') for i in range(N)]
+    if(phenoPropKnown):
+        pheno = [pm.Bernoulli('phenotype'+str(i), p=phenotypePropKnown(geno[i]), dtype='int32') for i in range(N)]
+
+    else:
+        pheno = [pm.Deterministic('phenotype'+str(i), phenotypePropUnknown(geno[i])) for i in range(N)]
+
     
     #if N = 1 then use "pheno[0]" otherwise use "at.stack(pheno)"
-    obs = pm.DiracDelta("obs", pheno[0], observed = 1)
+    obs = pm.DiracDelta("obs", pheno[0], observed = samplePheno)
 
-#to create trace 
+
+# to create trace 
 with genomics:
     trace = pm.sample(cores=1, initvals={
         "ethnicity0": 0,
-        "allelepair0": pheno_pairs[0],
+        "allelepair0": pheno_pairs[0] if samplePheno == 1 else no_pheno_pairs[0],
     })
 
-## save trace in memory
-#trace.to_netcdf('trace.netcdf')
+# save trace in memory
+# trace.to_netcdf('trace.netcdf')
 
 #to reuse trace 
-#trace = az.from_netcdf('trace.netcdf')
+# trace = az.from_netcdf('trace.netcdf')
 
 #print(trace.posterior.keys())
 
-# posterior samples - WITH knowledge
-#posterior = trace.posterior["ethnicity0"].values.flatten()
-
 #Setup 
 #ethnicities_amount = len(ETHNICITIES_NAMES)
-allele = [REF, ALT, HETRO]  # AA, AG, GG
-phenotypes = [0, 1]  # 0 = tolerant, 1 = intolerant
+allele = [REF, ALT, HETRO]  # GG, AA, AG
+phenotypes = [0, 1]  # 0 = no phenotpe, 1 = phenotype
 
-heatmap_prior = np.zeros((ethnicities_amount, 2))
-
-P_phenotype_given_allele = {
-    REF: [1-pheno_prop[REF], pheno_prop[REF]],
-    ALT: [1-pheno_prop[ALT], pheno_prop[ALT]], 
-    HETRO: [1-pheno_prop[HETRO], pheno_prop[HETRO]], 
-}
+heatmap_prior = np.zeros((ethnicities_amount, 3))
 
 # For each ethnicity
 for e in range(ethnicities_amount):
     # For each genotype
-    for a in allele:
-        p_geno_given_eth = snp_data_csv[e, a]
-        for p in phenotypes:
-            heatmap_prior[e, p] += p_ethnicity * p_geno_given_eth * P_phenotype_given_allele[a][p]
+    for i, a in enumerate(allele):
+        heatmap_prior[e, i] = p_ethnicity * snp_data_csv[e, a]
 
 fig, ax = plt.subplots(figsize=(4, 6))
-sns.heatmap(heatmap_prior, annot=True, fmt=".2f", cmap="Greens", ax=ax)
+sns.heatmap(heatmap_prior, annot=True, fmt=".3f", cmap="Greens", ax=ax)
 
-ax.set_title("rs4988235 Prior")
-ax.set_xticklabels(graphLabels, rotation=20)
+ax.set_title(graphTitle + " Prior")
+ax.set_xticklabels(allele_pairs, rotation=20)
 ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 
 plt.tight_layout()
+
+
 
 # Heatmap of posterior 
 ethnicity_values = trace.posterior["ethnicity0"].values.flatten()
@@ -203,8 +202,8 @@ for e in range(ethnicities_amount):
 fig, ax = plt.subplots(figsize=(4, 6))
 sns.heatmap(heatmap_post, annot=True, fmt=".2f", cmap="Greens", ax=ax)
 
-ax.set_title("rs4988235 Posterior")
-ax.set_xticklabels(graphLabels, rotation=20)
+ax.set_title(graphTitle + " Posterior")
+ax.set_xticklabels(graphLabelsPosterior, rotation=20)
 ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 
 # Show the plot
