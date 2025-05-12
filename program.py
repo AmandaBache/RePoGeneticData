@@ -19,7 +19,7 @@ N = 1
 samplePheno = 1;
 
 ##indicates whether deterministic or Bernoulli is used for sampling in addition to what genotype --> phenotype function is used
-phenoPropKnown = False;
+phenoPropKnown = True;
 
 #genotypes 
 REF=0 #reference homozygenous genotype 
@@ -27,18 +27,18 @@ ALT=1 #Alt homozygenous genotype
 HETRO=2 # Heterozygenous genotype 
 
 ## allele pair names
-allele_pairs = ["CC", "TT", "CT"]
+allele_pairs = ["GG", "AA", "GA"]
 ## if no data on propability of phenotype given a genotype, should still contain one valid value for sampling for verification of the pymc model 
 ## pheno pairs should contain genotypes used to define the phenotype ehile no_pheno_pairs is used for when sampling for no phenotype 
-pheno_pairs = [ALT, HETRO]
-no_pheno_pairs = [REF]
+pheno_pairs = [REF]
+no_pheno_pairs = [ALT, HETRO]
 ## if data is found on propability of phenotype given a genotype, should correspond to genotypes in ordering ie REF = 0, ALT = 1 and HETRO = 2
 ##only in effect if phenoPropKnown = True
 pheno_prop = [0.75, 0, 0.25]
 
-csvFile = "rs17070145.csv"
-graphTitle = "rs17070145"
-geneShort = "rs17"
+csvFile = "rs4988235.csv"
+graphTitle = "rs4988235"
+geneShort = "rs49"
 graphLabelsPosterior = ["Phenotype Not Present","Phenotype Present"]
 
 
@@ -168,8 +168,8 @@ with genomics:
 #Setup 
 #ethnicities_amount = len(ETHNICITIES_NAMES)
 allele = [REF, ALT, HETRO]  # GG, AA, AG
-phenotypes = [0, 1]  # 0 = no phenotpe, 1 = phenotype
 
+#for creating prior heatmap showing joint distributino of ethnicity and genotypes 
 heatmap_prior = np.zeros((ethnicities_amount, 3))
 
 # For each ethnicity
@@ -181,11 +181,44 @@ for e in range(ethnicities_amount):
 fig, ax = plt.subplots(figsize=(4, 6))
 sns.heatmap(heatmap_prior, annot=True, fmt=".3f", cmap="Greens", ax=ax)
 
-ax.set_title(graphTitle + " Prior")
+ax.set_title(graphTitle + " \nP(e, g) ∀ eϵE, gϵG")
 ax.set_xticklabels(allele_pairs, rotation=20)
 ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 
 plt.tight_layout()
+
+
+
+
+#for creating heatmap showing joint distribution of ethnicity and phenotypes 
+heatmap_dist = np.zeros((ethnicities_amount, 2))
+phenotypes = [0, 1]  # 0 = no phenotpe, 1 = phenotype
+
+P_phenotype_given_allele = {
+    0: [1-REF, REF],   
+    1: [1-ALT, ALT],   
+    2: [1-HETRO, HETRO], 
+}
+
+# For each ethnicity
+for e in range(ethnicities_amount):
+    # For each genotype
+    for a in allele:
+        p_geno_given_eth = snp_data_csv[e, a]
+        for p in phenotypes:
+            heatmap_dist[e, p] += p_ethnicity * p_geno_given_eth * P_phenotype_given_allele[a][p]
+
+fig, ax = plt.subplots(figsize=(4, 6))
+sns.heatmap(heatmap_dist, annot=True, fmt=".2f", cmap="Greens", ax=ax)
+
+ax.set_title(graphTitle + "\nP(e,o) ∀ eϵE, oϵO")
+ax.set_xticklabels(graphLabelsPosterior, rotation=20)
+ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
+
+plt.tight_layout()
+
+
+
 
 
 
@@ -202,7 +235,7 @@ for e in range(ethnicities_amount):
 fig, ax = plt.subplots(figsize=(4, 6))
 sns.heatmap(heatmap_post, annot=True, fmt=".2f", cmap="Greens", ax=ax)
 
-ax.set_title(graphTitle + " Posterior")
+ax.set_title(graphTitle + "\nP(e|o) ∀ eϵE, oϵO")
 ax.set_xticklabels(graphLabelsPosterior, rotation=20)
 ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 
