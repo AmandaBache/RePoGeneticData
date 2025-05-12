@@ -33,7 +33,7 @@ allele_pairs = ["GG", "AA", "GA"]
 pheno_pairs = [REF]
 no_pheno_pairs = [ALT, HETRO]
 ## if data is found on propability of phenotype given a genotype, should correspond to genotypes in ordering ie REF = 0, ALT = 1 and HETRO = 2
-##only in effect if phenoPropKnown = True
+##Otherwise should correpond to binary genotype -> phenotype mapping ie 0 for no phenotype or 1 for phenotype depending on genotype 
 pheno_prop = [0.75, 0, 0.25]
 
 csvFile = "rs4988235.csv"
