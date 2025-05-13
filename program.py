@@ -16,10 +16,10 @@ ethnicities_amount = 8
 N = 1
 
 ## 1 = sample for phenotype, 0 = sample for no phenotype 
-samplePheno = 1;
+samplePheno = 0
 
 ##indicates whether deterministic or Bernoulli is used for sampling in addition to what genotype --> phenotype function is used
-phenoPropKnown = True;
+phenoPropKnown = True
 
 #genotypes 
 REF=0 #reference homozygenous genotype 
@@ -27,21 +27,19 @@ ALT=1 #Alt homozygenous genotype
 HETRO=2 # Heterozygenous genotype 
 
 ## allele pair names
-allele_pairs = ["GG", "AA", "GA"]
+allele_pairs = ["CC", "TT", "CT"]
 ## if no data on propability of phenotype given a genotype, should still contain one valid value for sampling for verification of the pymc model 
 ## pheno pairs should contain genotypes used to define the phenotype ehile no_pheno_pairs is used for when sampling for no phenotype 
-pheno_pairs = [REF]
-no_pheno_pairs = [ALT, HETRO]
+pheno_pairs = [ALT, HETRO]
+no_pheno_pairs = [REF]
 ## if data is found on propability of phenotype given a genotype, should correspond to genotypes in ordering ie REF = 0, ALT = 1 and HETRO = 2
 ##only in effect if phenoPropKnown = True
-pheno_prop = [0.75, 0, 0.25]
+pheno_prop = [0.0, 1.0, 1.0]
 
-csvFile = "rs4988235.csv"
-graphTitle = "rs4988235"
-geneShort = "rs49"
+csvFile = "rs17070145.csv"
+graphTitle = "rs17070145"
+geneShort = "rs17"
 graphLabelsPosterior = ["Phenotype Not Present","Phenotype Present"]
-
-
 
 #to automate data, keeps relevant rows 
 #VERY IMPORTANT: only works on default ALFA Allele Frequency table from National Library of Medicine 
@@ -147,7 +145,7 @@ with pm.Model() as genomics:
 
     
     #if N = 1 then use "pheno[0]" otherwise use "at.stack(pheno)"
-    obs = pm.DiracDelta("obs", pheno[0], observed = samplePheno)
+    #obs = pm.DiracDelta("obs", pheno[0], observed = samplePheno)
 
 
 # to create trace 
@@ -187,17 +185,14 @@ ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 
 plt.tight_layout()
 
-
-
-
 #for creating heatmap showing joint distribution of ethnicity and phenotypes 
 heatmap_dist = np.zeros((ethnicities_amount, 2))
 phenotypes = [0, 1]  # 0 = no phenotpe, 1 = phenotype
 
 P_phenotype_given_allele = {
-    0: [1-REF, REF],   
-    1: [1-ALT, ALT],   
-    2: [1-HETRO, HETRO], 
+    REF: [1 - pheno_prop[REF], pheno_prop[REF]],
+    ALT: [1 - pheno_prop[ALT], pheno_prop[ALT]],
+    HETRO: [1 - pheno_prop[HETRO], pheno_prop[HETRO]],
 }
 
 # For each ethnicity
@@ -209,6 +204,7 @@ for e in range(ethnicities_amount):
             heatmap_dist[e, p] += p_ethnicity * p_geno_given_eth * P_phenotype_given_allele[a][p]
 
 fig, ax = plt.subplots(figsize=(4, 6))
+heatmap_dist /= heatmap_dist.sum()
 sns.heatmap(heatmap_dist, annot=True, fmt=".2f", cmap="Greens", ax=ax)
 
 ax.set_title(graphTitle + "\nP(e,o) ∀ eϵE, oϵO")
@@ -217,10 +213,12 @@ ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 
 plt.tight_layout()
 
-
-
-
-
+# Maximum Output Privacy
+joint = heatmap_dist
+cond_E_given_P = joint / joint.sum(axis=0, keepdims=True)
+per_output_max = cond_E_given_P.max(axis=0)
+max_output_privacy = per_output_max.max()
+print(f"Maximum output privacy = {max_output_privacy:.4f}")
 
 # Heatmap of posterior 
 ethnicity_values = trace.posterior["ethnicity0"].values.flatten()
@@ -241,27 +239,25 @@ ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 
 # Show the plot
 plt.tight_layout()
-plt.show()
+#plt.show()
 
+# Bayes' Vulnerability, outcomment observation in model to work properly 
+joint_post = heatmap_post
+# Compute marginal over phenotype
+phenotype_marginal = joint_post.sum(axis=0)  # shape: (2,)
 
+# Bayes' vulnerability calculation
+"""bayes_vuln = 0
+for p in range(2):
+    if phenotype_marginal[p] == 0:
+        continue
+    # P(E|P) = joint / marginal
+    post_e_given_p = joint_post[:, p] / phenotype_marginal[p]
+    max_guess = np.max(post_e_given_p)
+    bayes_vuln += max_guess * phenotype_marginal[p]
 
-# # Bayes' Vulnerability, outcomment observation in model to work properly 
-# joint_post = heatmap_post
-# # Compute marginal over phenotype
-# phenotype_marginal = joint_post.sum(axis=0)  # shape: (2,)
-
-# # Bayes' vulnerability calculation
-# bayes_vuln = 0
-# for p in range(2):
-#     if phenotype_marginal[p] == 0:
-#         continue
-#     # P(E|P) = joint / marginal
-#     post_e_given_p = joint_post[:, p] / phenotype_marginal[p]
-#     max_guess = np.max(post_e_given_p)
-#     bayes_vuln += max_guess * phenotype_marginal[p]
-
-# print("Bayes' Vulnerability:", round(bayes_vuln, 4))
+print("Bayes' Vulnerability:", round(bayes_vuln, 4))"""
 
 # # Show the plot
 # plt.tight_layout()
-# plt.show()
+plt.show()
