@@ -33,8 +33,8 @@ allele_pairs = ["CC", "TT", "CT"]
 pheno_pairs = [ALT, HETRO]
 no_pheno_pairs = [REF]
 ## if data is found on propability of phenotype given a genotype, should correspond to genotypes in ordering ie REF = 0, ALT = 1 and HETRO = 2
-##only in effect if phenoPropKnown = True
-pheno_prop = [0.0, 1.0, 1.0]
+##Otherwise should correpond to binary genotype -> phenotype mapping ie 0 for no phenotype or 1 for phenotype depending on genotype 
+pheno_prop = [0.75, 0, 0.25]
 
 csvFile = "rs17070145.csv"
 graphTitle = "rs17070145"
