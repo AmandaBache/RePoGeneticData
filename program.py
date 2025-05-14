@@ -28,13 +28,15 @@ HETRO=2 # Heterozygenous genotype
 
 ## allele pair names
 allele_pairs = ["CC", "TT", "CT"]
+
 ## if no data on propability of phenotype given a genotype, should still contain one valid value for sampling for verification of the pymc model 
 ## pheno pairs should contain genotypes used to define the phenotype ehile no_pheno_pairs is used for when sampling for no phenotype 
 pheno_pairs = [ALT, HETRO]
 no_pheno_pairs = [REF]
+
 ## if data is found on propability of phenotype given a genotype, should correspond to genotypes in ordering ie REF = 0, ALT = 1 and HETRO = 2
 ##Otherwise should correpond to binary genotype -> phenotype mapping ie 0 for no phenotype or 1 for phenotype depending on genotype 
-pheno_prop = [0.75, 0, 0.25]
+pheno_prop = [0.0, 1.0, 1.0]
 
 csvFile = "rs17070145.csv"
 graphTitle = "rs17070145"
@@ -105,9 +107,6 @@ if (ethnicities_amount == 5):
 #numpy array needed for analysis 
 snp_data_csv = dataFrame.to_numpy()
 
-#for debugging 
-# print(snp_data_csv)
-
 #model 
 with pm.Model() as genomics:
     snp_data_tensor = at.as_tensor_variable(snp_data_csv)
@@ -136,16 +135,13 @@ with pm.Model() as genomics:
         
     geno = [pm.Deterministic('genotype'+str(i), pm.Categorical('allelepair'+str(i), p = alleleprobs(ethnicity[i]))) for i in range(N)]
 
-    
-    if(phenoPropKnown):
+    if (phenoPropKnown):
         pheno = [pm.Bernoulli('phenotype'+str(i), p=phenotypePropKnown(geno[i]), dtype='int32') for i in range(N)]
-
     else:
         pheno = [pm.Deterministic('phenotype'+str(i), phenotypePropUnknown(geno[i])) for i in range(N)]
-
     
     #if N = 1 then use "pheno[0]" otherwise use "at.stack(pheno)"
-    #obs = pm.DiracDelta("obs", pheno[0], observed = samplePheno)
+    obs = pm.DiracDelta("obs", pheno[0], observed = samplePheno)
 
 
 # to create trace 
@@ -255,7 +251,6 @@ for p in range(2):
     post_e_given_p = joint_post[:, p] / phenotype_marginal[p]
     max_guess = np.max(post_e_given_p)
     bayes_vuln += max_guess * phenotype_marginal[p]
-
 print("Bayes' Vulnerability:", round(bayes_vuln, 4))"""
 
 # # Show the plot
