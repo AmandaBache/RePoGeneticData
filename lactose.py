@@ -227,6 +227,4 @@ for p in range(2):
     bayes_vuln += max_guess * phenotype_marginal[p]
 print("Bayes' Vulnerability:", round(bayes_vuln, 4))
 
-# Show the plot
-plt.tight_layout()
 plt.show()

@@ -206,6 +206,8 @@ ax.set_title(graphTitle + "\nP(e|o) ∀ eϵE, oϵO")
 ax.set_xticklabels(graphLabelsPosterior, rotation=20)
 ax.set_yticklabels(ETHNICITIES_NAMES, rotation=20)
 
+plt.tight_layout()
+
 # Maximum Output Privacy
 joint = heatmap_dist
 cond_E_given_P = joint / joint.sum(axis=0, keepdims=True)
@@ -226,5 +228,4 @@ for p in range(2):
     bayes_vuln += max_guess * phenotype_marginal[p]
 print("Bayes' Vulnerability:", round(bayes_vuln, 4))
 
-plt.tight_layout()
 plt.show()
