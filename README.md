@@ -1,7 +1,7 @@
 Our GitHub Repository containing our finished iteration of our code for the Research Project Privacy in Genetic Data. 
 
-memory.py (rs17070145) and lactose.py (rs4988235) respectively shows the code used to create the program and figures shown in the report.
+memory.py (rs17070145) and lactose.py (rs4988235) respectively shows the code used to create the program and figures shown and discussed in the report.
 
-Our general file, which can be used to run the program for any chosen SNP can be found in program.py. This file contains no current values or references to a data file as this is intended to be inserted as needed. This is also the file which we used to finalise memory.py and lactose.py. 
+Our base file, which can be used to run the program for any chosen SNP, can be found in program.py. This file contains no current values or references to a data file as this is intended to be inserted as needed. This is also the file and structure which we used to create memory.py and lactose.py. 
 
 trace contains an arbritrary sampling of our program. As we wrote the report we did not utilise the trace as seen in the one stored in this file, although this would have been best practice. Furthermore, we do not as of right now have two seperate trace files to save to depending on which SNP we have run.
